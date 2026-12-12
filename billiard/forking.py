@@ -544,27 +544,17 @@ def prepare(data):
         elif main_name != 'ipython':
             # Main modules not actually called __main__.py may
             # contain additional code that should still be executed
-            import imp
-
-            if main_path is None:
-                dirs = None
-            elif os.path.basename(main_path).startswith('__init__.py'):
-                dirs = [os.path.dirname(os.path.dirname(main_path))]
-            else:
-                dirs = [os.path.dirname(main_path)]
+            from importlib.util import module_from_spec, spec_from_file_location
 
             assert main_name not in sys.modules, main_name
-            file, path_name, etc = imp.find_module(main_name, dirs)
+            spec = spec_from_file_location('__parents_main__', main_path)
+            main_module = module_from_spec(spec)
+            sys.modules[spec.name] = main_module
             try:
-                # We would like to do "imp.load_module('__main__', ...)"
-                # here.  However, that would cause 'if __name__ ==
-                # "__main__"' clauses to be executed.
-                main_module = imp.load_module(
-                    '__parents_main__', file, path_name, etc
-                )
-            finally:
-                if file:
-                    file.close()
+                spec.loader.exec_module(main_module)
+            except BaseException:
+                del sys.modules[spec.name]
+                raise
 
             sys.modules['__main__'] = main_module
             main_module.__name__ = '__main__'
