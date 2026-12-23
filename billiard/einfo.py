@@ -1,5 +1,6 @@
 from __future__ import absolute_import
 
+from itertools import repeat
 import sys
 import traceback
 
@@ -18,12 +19,19 @@ class _Code(object):
         self.co_firstlineno = code.co_firstlineno
         self.co_flags = code.co_flags
         self.co_freevars = ()
+        self._position_count = len(code.co_code) // 2
         self.co_code = b''
         self.co_lnotab = b''
         self.co_names = code.co_names
         self.co_nlocals = code.co_nlocals
         self.co_stacksize = code.co_stacksize
         self.co_varnames = ()
+
+    def co_positions(self):
+        # Python 3.11+ looks up one position per two-byte instruction.
+        # Omit columns so traceback uses the saved line number without
+        # serialising bytecode or the entire source position table.
+        return repeat((None, None, None, None), self._position_count)
 
 
 class _Frame(object):
@@ -71,7 +79,7 @@ class _Truncated(object):
                            co_name="[rest of traceback truncated]"),
         )
         self.tb_next = None
-        self.tb_lasti = 0
+        self.tb_lasti = -1  # No instruction for the truncation marker.
 
 
 class Traceback(object):
